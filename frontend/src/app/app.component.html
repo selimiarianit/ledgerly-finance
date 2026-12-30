@@ -1,0 +1,155 @@
+<main class="shell">
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Ledgerly home">
+      <span class="brand-mark">L</span>
+      <span>ledgerly<span class="brand-dot">.</span></span>
+    </a>
+    <span class="environment"><span class="pulse"></span> FINANCE WORKSPACE</span>
+    <button *ngIf="authenticated" class="button button-quiet" type="button" (click)="disconnect()">Sign out</button>
+  </header>
+
+  <section *ngIf="!authenticated" class="welcome">
+    <div class="welcome-copy">
+      <p class="eyebrow">YOUR FINANCE, IN FOCUS</p>
+      <h1>One clear view<br>of your business.</h1>
+      <p class="welcome-description">Connect securely to your workspace to review transactions, invoices and reporting.</p>
+    </div>
+    <form class="connect-card" (ngSubmit)="connect()">
+      <div class="card-heading">
+        <div>
+          <p class="eyebrow">SECURE ACCESS</p>
+          <h2>Welcome back</h2>
+        </div>
+        <span class="lock-mark" aria-hidden="true">⌑</span>
+      </div>
+      <label>Email address
+        <input name="email" type="email" autocomplete="username" [(ngModel)]="email" required>
+      </label>
+      <label>Password
+        <input name="password" type="password" autocomplete="current-password" [(ngModel)]="password" required>
+      </label>
+      <label>Tenant ID
+        <input name="tenantId" type="text" spellcheck="false" placeholder="00000000-0000-0000-0000-000000000000" [(ngModel)]="tenantId" required>
+      </label>
+      <button class="button button-primary full-width" type="submit">Open workspace <span aria-hidden="true">→</span></button>
+      <p class="secure-note"><span aria-hidden="true">◇</span> Credentials stay in this tab and are never saved.</p>
+    </form>
+  </section>
+
+  <section *ngIf="authenticated" class="workspace">
+    <div class="page-heading">
+      <div>
+        <p class="eyebrow">OVERVIEW · {{ from }} — {{ to }}</p>
+        <h1>Good work starts<br>with a clear picture.</h1>
+      </div>
+      <div class="heading-actions">
+        <label class="date-field">From <input type="date" [(ngModel)]="from"></label>
+        <label class="date-field">To <input type="date" [(ngModel)]="to"></label>
+        <button class="button button-primary" type="button" (click)="refresh()">Refresh <span aria-hidden="true">↻</span></button>
+      </div>
+    </div>
+
+    <div *ngIf="error" class="alert alert-error" role="alert">{{ error }}</div>
+    <div *ngIf="notice" class="alert alert-success" role="status">{{ notice }}</div>
+
+    <section class="summary-grid" aria-label="Tax summary">
+      <article class="summary-card" *ngFor="let summary of summaries">
+        <p class="eyebrow">{{ summary.currency }} · {{ summary.transactionCount }} TRANSACTIONS</p>
+        <p class="summary-label">Net movement</p>
+        <p class="summary-value" [class.negative]="summary.net < 0">{{ summary.net | number:'1.2-2' }} <span>{{ summary.currency }}</span></p>
+        <div class="summary-foot">
+          <span>In {{ summary.income | number:'1.2-2' }}</span>
+          <span>Out {{ summary.expenses | number:'1.2-2' }}</span>
+          <span>Invoice tax {{ summary.invoiceTax | number:'1.2-2' }}</span>
+        </div>
+      </article>
+      <article *ngIf="!summaries.length" class="summary-card summary-empty">
+        <span class="empty-icon">↗</span>
+        <p class="summary-label">Your activity will appear here</p>
+        <span>Choose a period or import transactions.</span>
+      </article>
+    </section>
+
+    <div class="content-grid">
+      <section class="panel transactions-panel">
+        <div class="panel-heading">
+          <div><p class="eyebrow">ACCOUNT ACTIVITY</p><h2>Transactions</h2></div>
+          <span class="count-pill">{{ transactions.length }} rows</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Date</th><th>Description</th><th>Reference</th><th class="amount-cell">Amount</th></tr></thead>
+            <tbody>
+              <tr *ngFor="let transaction of transactions; trackBy: trackById">
+                <td class="muted-cell">{{ transaction.bookedAt }}</td>
+                <td class="description-cell">{{ transaction.description }}</td>
+                <td class="reference-cell">{{ transaction.idempotencyKey }}</td>
+                <td class="amount-cell" [class.negative]="transaction.amount < 0">{{ transaction.amount | number:'1.2-2' }} {{ transaction.currency }}</td>
+              </tr>
+              <tr *ngIf="!transactions.length"><td class="empty-row" colspan="4">No transactions in this period yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="panel-footer">
+          <span>Tenant-scoped · latest period activity</span>
+          <button class="text-button" type="button" (click)="downloadCsv()">Download CSV <span aria-hidden="true">↓</span></button>
+        </div>
+      </section>
+
+      <aside class="side-column">
+        <section class="panel import-panel">
+          <div class="panel-heading">
+            <div><p class="eyebrow">MOCK OPEN BANKING</p><h2>Queue an import</h2></div>
+            <span class="icon-tile">↗</span>
+          </div>
+          <p class="panel-description">Add a statement batch. Transactions are processed in the background and deduplicated by reference.</p>
+          <label class="field-label" for="import-payload">Import payload</label>
+          <textarea id="import-payload" rows="11" spellcheck="false" [(ngModel)]="importJson"></textarea>
+          <button class="button button-dark full-width" type="button" (click)="enqueueImport()">Queue transactions <span aria-hidden="true">→</span></button>
+        </section>
+
+        <section class="panel docs-panel">
+          <div class="panel-heading">
+            <div><p class="eyebrow">DOCUMENT INBOX</p><h2>Invoices</h2></div>
+            <label class="button button-quiet upload-button">
+              <input type="file" accept="application/pdf,application/json,.pdf,.json" (change)="uploadDocument($event)">
+              + Upload
+            </label>
+          </div>
+          <p class="panel-description">Extraction is validated before data is accepted. Low-confidence results are held for review.</p>
+          <ul class="document-list">
+            <li *ngFor="let document of documents; trackBy: trackById">
+              <span class="file-icon">▤</span>
+              <span class="document-copy"><strong>{{ document.filename }}</strong><small>{{ document.createdAt | date:'mediumDate' }}</small></span>
+              <span class="status" [class.status-review]="document.status === 'NEEDS_REVIEW'" [class.status-rejected]="document.status === 'REJECTED'">{{ statusLabel(document.status) }}</span>
+            </li>
+            <li *ngIf="!documents.length" class="empty-document">No documents yet. Upload a PDF or JSON invoice.</li>
+          </ul>
+        </section>
+      </aside>
+    </div>
+
+    <section class="panel audit-panel">
+      <div class="panel-heading">
+        <div><p class="eyebrow">IMMUTABLE ACTIVITY</p><h2>Audit trail</h2></div>
+        <span class="count-pill">Latest {{ auditEntries.length }} events</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Time</th><th>Actor</th><th>Action</th><th>Entity</th><th>Change</th></tr></thead>
+          <tbody>
+            <tr *ngFor="let entry of auditEntries; trackBy: trackById">
+              <td class="muted-cell">{{ entry.occurredAt | date:'short' }}</td>
+              <td class="reference-cell">{{ entry.actorUserId || 'System' }}</td>
+              <td><span class="action-pill">{{ entry.action }}</span></td>
+              <td>{{ entry.entityType }} <span class="muted-cell">· {{ entry.entityId | slice:0:8 }}</span></td>
+              <td class="change-cell">{{ entry.afterState ? 'Updated record' : 'Removed record' }}</td>
+            </tr>
+            <tr *ngIf="!auditEntries.length"><td class="empty-row" colspan="5">Changes to financial records will be recorded here.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+    <footer class="workspace-footer"><span>LEDGERLY FINANCE CONSOLE</span><span>Secure by design · Tenant isolation enabled</span></footer>
+  </section>
+</main>

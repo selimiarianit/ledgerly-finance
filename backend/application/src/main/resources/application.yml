@@ -1,0 +1,36 @@
+spring:
+  application:
+    name: finance-platform
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/finance}
+    username: ${SPRING_DATASOURCE_USERNAME:finance_app}
+    password: ${SPRING_DATASOURCE_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+  flyway:
+    enabled: true
+    url: ${SPRING_FLYWAY_URL:jdbc:postgresql://localhost:5432/finance}
+    user: ${SPRING_FLYWAY_USER:finance_owner}
+    password: ${SPRING_FLYWAY_PASSWORD}
+    locations: classpath:db/migration
+    placeholders:
+      finance_app_password: ${FINANCE_APP_PASSWORD}
+  servlet:
+    multipart:
+      max-file-size: 25MB
+      max-request-size: 26MB
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
+
+server:
+  port: ${SERVER_PORT:8080}
+  error:
+    include-message: never
+
+app:
+  demo:
+    email: ${DEMO_EMAIL:}
+    password: ${DEMO_PASSWORD:}
+    tenant-id: ${DEMO_TENANT_ID:00000000-0000-4000-8000-000000000000}
+  outbox:
+    poll-interval-ms: ${OUTBOX_POLL_INTERVAL_MS:2000}
